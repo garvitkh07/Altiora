@@ -43,7 +43,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
   it("requires the expected current status", async () => {
     const response = await PATCH(
       requestWithBody({ status: "preparing" }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
 
     expect(response.status).toBe(400);
@@ -55,7 +55,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
 
     const response = await PATCH(
       requestWithBody({ status: "preparing", expected_status: "new" }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
 
     expect(response.status).toBe(401);
@@ -79,7 +79,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
 
     const response = await PATCH(
       requestWithBody({ status: "preparing", expected_status: "new" }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
     const body = await responseBody(response);
 
@@ -120,7 +120,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
         expected_status: "preparing",
         cancellation_reason: "Customer requested cancellation",
       }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
 
     expect(response.status).toBe(200);
@@ -146,7 +146,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
 
     const response = await PATCH(
       requestWithBody({ status: "preparing", expected_status: "new" }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
     const body = await responseBody(response);
 
@@ -163,7 +163,7 @@ describe("PATCH /api/orders/[orderId]/status", () => {
 
     const response = await PATCH(
       requestWithBody({ status: "preparing", expected_status: "new" }),
-      { params: { orderId } },
+      { params: Promise.resolve({ orderId }) },
     );
     const body = await responseBody(response);
 

@@ -6,30 +6,35 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "type-check": "npm run typecheck",
     "test": "npm run typecheck && npm run lint && vitest run"
   },
   "dependencies": {
-    "@supabase/ssr": "0.5.2",
-    "@supabase/supabase-js": "2.49.1",
-    "next": "14.2.35",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.118.0",
+    "next": "16.4.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "server-only": "0.0.1",
-    "zod": "3.24.2"
+    "sharp": "0.35.5",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "postcss-selector-parser": "6.1.5"
   },
   "devDependencies": {
     "@types/node": "22.13.4",
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "autoprefixer": "10.4.20",
-    "eslint": "8.57.1",
-    "eslint-config-next": "14.2.35",
-    "postcss": "8.4.49",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.3",
+    "postcss": "8.5.31",
     "tailwindcss": "3.4.17",
     "typescript": "5.7.3",
-    "vitest": "2.1.9"
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
   }
 }
