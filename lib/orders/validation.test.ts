@@ -106,6 +106,7 @@ describe("order status transitions", () => {
     expect(canTransitionOrderStatus("PREPARING", "READY")).toBe(true);
     expect(canTransitionOrderStatus("READY", "SERVED")).toBe(true);
     expect(canTransitionOrderStatus("NEW", "CANCELLED")).toBe(true);
+    expect(canTransitionOrderStatus("NEW", "READY")).toBe(false);
   });
 
   it("rejects status regressions after an order is served or cancelled", () => {

@@ -7,17 +7,24 @@ import { SupabaseConfigurationError } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { getStaffLoginPath, type StaffAuthErrorCode } from "./redirect";
+import {
+  isOperationalPermission,
+  isStaffRole,
+  type OperationalPermission,
+  type StaffRole,
+} from "./permissions";
 
-export const STAFF_ROLES = ["OWNER", "MANAGER", "STAFF"] as const;
-
-export type StaffRole = (typeof STAFF_ROLES)[number];
+export { STAFF_ROLES } from "./permissions";
+export type { StaffRole } from "./permissions";
 
 export interface StaffAccess {
   user: User;
   membership: {
+    id: string;
     restaurantId: string;
     role: StaffRole;
   };
+  effectivePermissions: OperationalPermission[];
   restaurant: {
     id: string;
     name: string;
@@ -30,23 +37,15 @@ export type StaffAccessResult =
   | { ok: false; errorCode: StaffAuthErrorCode };
 
 type MembershipRow = {
+  resolution_status?: unknown;
+  user_id?: unknown;
+  membership_id?: unknown;
   restaurant_id?: unknown;
-  role?: unknown;
-};
-
-type RestaurantRow = {
-  id?: unknown;
-  name?: unknown;
+  restaurant_name?: unknown;
   currency?: unknown;
-  is_active?: unknown;
+  role?: unknown;
+  effective_permissions?: unknown;
 };
-
-export function isStaffRole(value: unknown): value is StaffRole {
-  return (
-    typeof value === "string" &&
-    (STAFF_ROLES as readonly string[]).includes(value)
-  );
-}
 
 function failure(errorCode: StaffAuthErrorCode): StaffAccessResult {
   return { ok: false, errorCode };
@@ -56,17 +55,38 @@ function isSupabaseConfigurationError(error: unknown) {
   return error instanceof SupabaseConfigurationError;
 }
 
-function isRestaurantRow(value: RestaurantRow): value is {
-  id: string;
-  name: string;
+function isOperationalPermissionList(
+  value: unknown,
+): value is OperationalPermission[] {
+  if (!Array.isArray(value) || !value.every(isOperationalPermission)) {
+    return false;
+  }
+
+  return new Set(value).size === value.length;
+}
+
+function isStaffContextRow(
+  value: MembershipRow,
+  userId: string,
+): value is {
+  resolution_status: "ok";
+  user_id: string;
+  membership_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
   currency: string;
-  is_active: true;
+  role: StaffRole;
+  effective_permissions: OperationalPermission[];
 } {
   return (
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
+    value.resolution_status === "ok" &&
+    value.user_id === userId &&
+    typeof value.membership_id === "string" &&
+    typeof value.restaurant_id === "string" &&
+    typeof value.restaurant_name === "string" &&
     typeof value.currency === "string" &&
-    value.is_active === true
+    isStaffRole(value.role) &&
+    isOperationalPermissionList(value.effective_permissions)
   );
 }
 
@@ -75,7 +95,9 @@ function isRestaurantRow(value: RestaurantRow): value is {
  * authentication alone. This non-redirecting form is also useful to API
  * routes that need to return JSON rather than a navigation response.
  */
-export async function getStaffAccess(): Promise<StaffAccessResult> {
+export async function getStaffAccess(options?: {
+  restaurantId?: string | null;
+}): Promise<StaffAccessResult> {
   let supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
   try {
@@ -96,52 +118,40 @@ export async function getStaffAccess(): Promise<StaffAccessResult> {
       return failure("unauthenticated");
     }
 
-    const { data: membershipRows, error: membershipError } = await supabase
-      .from("restaurant_members")
-      .select("restaurant_id, role")
-      .eq("user_id", user.id)
-      .in("role", [...STAFF_ROLES]);
+    const { data: contextRows, error: contextError } = await supabase.rpc(
+      "resolve_staff_context",
+      {
+        p_restaurant_id: options?.restaurantId ?? null,
+      },
+    );
 
-    if (membershipError) {
+    if (contextError) {
       return failure("verification");
     }
 
-    const memberships = (membershipRows ?? []) as MembershipRow[];
-    const validMemberships = memberships.filter(
-      (membership): membership is { restaurant_id: string; role: StaffRole } =>
-        typeof membership.restaurant_id === "string" &&
-        isStaffRole(membership.role),
-    );
+    const rows = Array.isArray(contextRows)
+      ? (contextRows as MembershipRow[])
+      : [];
+    const context = rows[0];
 
-    if (validMemberships.length === 0) {
-      return failure("unassigned");
-    }
-
-    const restaurantIds = validMemberships.map(
-      (membership) => membership.restaurant_id,
-    );
-    const { data: restaurantRows, error: restaurantError } = await supabase
-      .from("restaurants")
-      .select("id, name, currency, is_active")
-      .in("id", restaurantIds);
-
-    if (restaurantError) {
+    if (!context) {
       return failure("verification");
     }
 
-    const restaurant = ((restaurantRows ?? []) as RestaurantRow[]).find(
-      isRestaurantRow,
-    );
+    if (context.resolution_status !== "ok") {
+      if (
+        context.resolution_status === "unauthenticated" ||
+        context.resolution_status === "unassigned" ||
+        context.resolution_status === "inactive" ||
+        context.resolution_status === "ambiguous"
+      ) {
+        return failure(context.resolution_status);
+      }
 
-    if (!restaurant) {
-      return failure("inactive");
+      return failure("verification");
     }
 
-    const membership = validMemberships.find(
-      (candidate) => candidate.restaurant_id === restaurant.id,
-    );
-
-    if (!membership) {
+    if (!isStaffContextRow(context, user.id)) {
       return failure("verification");
     }
 
@@ -150,13 +160,15 @@ export async function getStaffAccess(): Promise<StaffAccessResult> {
       access: {
         user,
         membership: {
-          restaurantId: membership.restaurant_id,
-          role: membership.role,
+          id: context.membership_id,
+          restaurantId: context.restaurant_id,
+          role: context.role,
         },
+        effectivePermissions: context.effective_permissions,
         restaurant: {
-          id: restaurant.id,
-          name: restaurant.name,
-          currency: restaurant.currency,
+          id: context.restaurant_id,
+          name: context.restaurant_name,
+          currency: context.currency,
         },
       },
     };
@@ -173,8 +185,9 @@ export async function getStaffAccess(): Promise<StaffAccessResult> {
  */
 export async function requireStaffAccess(options?: {
   nextPath?: string | null;
+  restaurantId?: string | null;
 }): Promise<StaffAccess> {
-  const result = await getStaffAccess();
+  const result = await getStaffAccess({ restaurantId: options?.restaurantId });
 
   if (!result.ok) {
     redirect(getStaffLoginPath(result.errorCode, options?.nextPath));

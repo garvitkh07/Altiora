@@ -15,6 +15,8 @@ const loginErrorMessages: Record<string, string> = {
     "This staff account is not assigned to an active restaurant. Contact an administrator.",
   inactive:
     "This staff account is not assigned to an active restaurant. Contact an administrator.",
+  ambiguous:
+    "This staff account is assigned to multiple restaurants. Choose an explicit restaurant context and try again.",
   configuration: "Staff sign-in is temporarily unavailable. Please try again shortly.",
   verification: "We could not verify your staff access. Please try again.",
 };

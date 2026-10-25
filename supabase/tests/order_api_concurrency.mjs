@@ -248,6 +248,13 @@ values (${sqlString(fixture.menuItemId)}, ${sqlString(fixture.restaurantId)}, ${
 insert into public.restaurant_tables (id, restaurant_id, label, qr_token)
 values (${sqlString(fixture.tableId)}, ${sqlString(fixture.restaurantId)}, 'HTTP Concurrency Test Table', ${sqlString(fixture.tableToken)});
 
+update public.public_order_rate_limit_config
+set table_new_order_budget = 10000,
+    restaurant_new_order_budget = 100000,
+    open_order_cap = 1000,
+    replay_budget = 100000,
+    invalid_qr_budget = 100000;
+
 commit;
 `;
 }
@@ -292,6 +299,13 @@ delete from public.orders
 where restaurant_id = ${sqlString(fixture.restaurantId)};
 delete from public.restaurants
 where id = ${sqlString(fixture.restaurantId)};
+update public.public_order_rate_limit_config
+set window_minutes = 10,
+    table_new_order_budget = 3,
+    restaurant_new_order_budget = 12,
+    open_order_cap = 3,
+    replay_budget = 20,
+    invalid_qr_budget = 10;
 commit;
 `;
 }

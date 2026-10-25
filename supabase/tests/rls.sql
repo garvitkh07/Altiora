@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap;
 
-select plan(84);
+select plan(86);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -163,7 +163,11 @@ select ok(
   and not has_table_privilege('authenticated', 'public.order_items', 'DELETE'),
   'authenticated has no broad order or order-item mutation privileges'
 );
-select ok(has_column_privilege('authenticated', 'public.orders', 'status', 'UPDATE'), 'authenticated can update order status');
+select ok(
+  not has_table_privilege('authenticated', 'public.orders', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.orders', 'status', 'UPDATE'),
+  'authenticated cannot directly update order status'
+);
 select ok(
   not has_column_privilege('authenticated', 'public.orders', 'total_amount', 'UPDATE')
   and not has_column_privilege('authenticated', 'public.orders', 'restaurant_id', 'UPDATE')
@@ -175,7 +179,7 @@ select ok(not exists (select 1 from pg_policies where schemaname = 'public' and 
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'categories' and policyname = 'categories_public_read'), 'anonymous category direct-read policy is removed');
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'menu_items' and policyname = 'menu_items_public_read'), 'anonymous menu-item direct-read policy is removed');
 select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_select' and qual like '%is_restaurant_member%'), 'orders SELECT policy is tenant-bound');
-select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_status_update' and qual like '%is_restaurant_member%'), 'orders status UPDATE policy is tenant-bound');
+select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_status_update'), 'direct order status UPDATE policy is removed');
 select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'order_items' and policyname = 'order_items_member_select' and qual like '%is_restaurant_member%'), 'order_items SELECT policy is tenant-bound');
 
 select ok(
@@ -263,26 +267,36 @@ select ok(
   'an authenticated member sees only order items from its tenant'
 );
 
-update public.orders
-set status = 'PREPARING'
-where id = '30000000-0000-4000-8000-000000000501';
+select throws_ok(
+  $$update public.orders
+    set status = 'PREPARING'
+    where id = '30000000-0000-4000-8000-000000000501'$$,
+  '42501',
+  null,
+  'an authenticated member cannot bypass the transition RPC for its own order'
+);
 
-update public.orders
-set status = 'PREPARING'
-where id = '30000000-0000-4000-8000-000000000502';
+select throws_ok(
+  $$update public.orders
+    set status = 'PREPARING'
+    where id = '30000000-0000-4000-8000-000000000502'$$,
+  '42501',
+  null,
+  'an authenticated member cannot update another tenant order directly'
+);
 
 reset role;
 
 select is(
   (select status::text from public.orders where id = '30000000-0000-4000-8000-000000000501'),
-  'PREPARING',
-  'an authenticated member can update status within its tenant'
+  'NEW',
+  'the protected transition path leaves the direct-update target unchanged'
 );
 
 select is(
   (select status::text from public.orders where id = '30000000-0000-4000-8000-000000000502'),
   'NEW',
-  'an authenticated member cannot update another tenant order'
+  'a cross-tenant direct update leaves the other order unchanged'
 );
 
 select * from finish();

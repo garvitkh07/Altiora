@@ -20,11 +20,18 @@ type OrderRpcRow = {
   created_at: string;
   is_replay?: boolean;
   replayed?: boolean;
+  rate_limited?: boolean;
+  rejection_code?: string | null;
 };
 
 const idempotencyKeyError = "A valid Idempotency-Key header is required";
 const idempotencyConflictError =
   "This checkout attempt conflicts with another request. Please start a new order.";
+const rateLimitError =
+  "This table is receiving too many orders right now. Please try again shortly.";
+const replayRateLimitError =
+  "This retry limit has been reached. Please wait a moment before retrying.";
+const invalidQrError = "The restaurant or table is not available";
 
 const knownRpcMessages = new Set([
   "A restaurant slug and table token are required",
@@ -171,6 +178,27 @@ export async function POST(request: Request) {
     const row = (
       Array.isArray(data) ? data[0] : data
     ) as OrderRpcRow | null;
+
+    if (row?.rejection_code === "INVALID_QR") {
+      return errorResponse(invalidQrError, 400);
+    }
+
+    if (row?.rejection_code === "INVALID_QR_RATE_LIMITED") {
+      return errorResponse(
+        "Too many invalid QR attempts. Please use a valid table QR code.",
+        429,
+      );
+    }
+
+    if (row?.rate_limited) {
+      return errorResponse(
+        row.rejection_code === "REPLAY_RATE_LIMITED"
+          ? replayRateLimitError
+          : rateLimitError,
+        429,
+      );
+    }
+
     const isReplay = row ? getReplayFlag(row) : null;
 
     if (!row?.order_id || !row.status || !row.created_at || isReplay === null) {
