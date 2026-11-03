@@ -178,9 +178,9 @@ select ok(
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'restaurants' and policyname = 'restaurants_public_read'), 'anonymous restaurant direct-read policy is removed');
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'categories' and policyname = 'categories_public_read'), 'anonymous category direct-read policy is removed');
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'menu_items' and policyname = 'menu_items_public_read'), 'anonymous menu-item direct-read policy is removed');
-select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_select' and qual like '%is_restaurant_member%'), 'orders SELECT policy is tenant-bound');
+select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_select' and qual like '%has_effective_permission%orders.view%'), 'orders SELECT policy is permission- and tenant-bound');
 select ok(not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'orders' and policyname = 'orders_member_status_update'), 'direct order status UPDATE policy is removed');
-select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'order_items' and policyname = 'order_items_member_select' and qual like '%is_restaurant_member%'), 'order_items SELECT policy is tenant-bound');
+select ok(exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'order_items' and policyname = 'order_items_member_select' and qual like '%has_effective_permission%orders.view%'), 'order_items SELECT policy is permission- and tenant-bound');
 
 select ok(
   exists (
