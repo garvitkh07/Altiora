@@ -25,6 +25,15 @@ for each row execute function public.test_order_items_post_order_failure();
 
 select plan(33);
 
+-- Keep the legacy RPC contract tests focused on pricing/idempotency rather than
+-- the separate rate-limit regression suite below.
+update public.public_order_rate_limit_config
+set table_new_order_budget = 1000,
+    restaurant_new_order_budget = 10000,
+    open_order_cap = 1000,
+    replay_budget = 1000,
+    invalid_qr_budget = 1000;
+
 insert into public.restaurants (id, name, slug, currency)
 values
   ('20000000-0000-4000-8000-000000000001', 'Phase Six A', 'phase-six-a', 'INR'),
@@ -507,19 +516,17 @@ select is(
   'a rejected mixed-tenant order leaves no partial order row'
 );
 
-select throws_ok(
-  $$
-    select * from public.create_order(
-      'phase-six-a',
-      'wrong-table-token',
-      jsonb_build_array(jsonb_build_object('menu_item_id', '20000000-0000-4000-8000-000000000201', 'quantity', 1)),
-      null,
-      'phase-six-invalid-table'
-    )
-  $$,
-  'P0001',
-  'The restaurant or table is not available',
-  'an invalid table token is rejected'
+select is(
+  (select rejection_code
+   from public.create_order(
+     'phase-six-a',
+     'wrong-table-token',
+     jsonb_build_array(jsonb_build_object('menu_item_id', '20000000-0000-4000-8000-000000000201', 'quantity', 1)),
+     null,
+     'phase-six-invalid-table'
+   )),
+  'INVALID_QR',
+  'an invalid table token returns a controlled rejection result'
 );
 
 select * from finish();

@@ -322,11 +322,12 @@ function normalizeKitchenStatus(value: string | null | undefined, fallback: Kitc
 export function updateOrderStatus(
   orderId: string,
   status: KitchenOrderStatus,
+  expectedStatus: KitchenOrderStatus,
 ): Promise<OrderStatusUpdate> {
   const encodedOrderId = encodeURIComponent(orderId);
   return requestJson<OrderStatusResponse | null>(`/api/orders/${encodedOrderId}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, expected_status: expectedStatus }),
   }).then((payload) => {
     const response = payload && typeof payload === "object" ? payload : {};
     const order = response.order && typeof response.order === "object" ? response.order : response;

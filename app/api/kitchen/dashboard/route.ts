@@ -31,7 +31,8 @@ export async function GET() {
 
       if (
         staffAccess.errorCode === "unassigned" ||
-        staffAccess.errorCode === "inactive"
+        staffAccess.errorCode === "inactive" ||
+        staffAccess.errorCode === "ambiguous"
       ) {
         return errorResponse("You are not a member of an active restaurant", 403);
       }

@@ -6,10 +6,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type RouteContext = {
-  params: {
+  params: Promise<{
     restaurantSlug: string;
     tableToken: string;
-  };
+  }>;
 };
 
 type PublicMenuPayload = {
@@ -51,11 +51,13 @@ function errorResponse(error: string, status: number) {
 }
 
 export async function GET(_request: Request, { params }: RouteContext) {
+  const { restaurantSlug, tableToken } = await params;
+
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("get_public_menu", {
-      p_restaurant_slug: params.restaurantSlug,
-      p_table_token: params.tableToken,
+      p_restaurant_slug: restaurantSlug,
+      p_table_token: tableToken,
     });
 
     if (error) {

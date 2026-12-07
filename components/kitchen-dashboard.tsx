@@ -341,7 +341,7 @@ export function KitchenDashboard({ mode = "kitchen" }: { mode?: DashboardMode })
     );
 
     try {
-      await updateOrderStatus(orderId, nextStatus);
+      await updateOrderStatus(orderId, nextStatus, previousOrder.status);
       await loadDashboard(true);
     } catch (requestError) {
       setData((current) =>

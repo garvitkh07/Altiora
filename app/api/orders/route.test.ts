@@ -122,6 +122,56 @@ describe("POST /api/orders", () => {
     expect(body).toMatchObject({ replayed: true, order_number: 42, status: "SERVED" });
   });
 
+  it.each([
+    ["TABLE_RATE_LIMITED", "This table is receiving too many orders right now. Please try again shortly."],
+    ["RESTAURANT_RATE_LIMITED", "This table is receiving too many orders right now. Please try again shortly."],
+    ["OPEN_ORDER_CAP", "This table is receiving too many orders right now. Please try again shortly."],
+    ["REPLAY_RATE_LIMITED", "This retry limit has been reached. Please wait a moment before retrying."],
+  ] as const)("returns 429 for the controlled %s rejection", async (rejectionCode, message) => {
+    rpcMock.mockResolvedValue({
+      data: [{ replayed: rejectionCode === "REPLAY_RATE_LIMITED", rate_limited: true, rejection_code: rejectionCode }],
+      error: null,
+    });
+
+    const response = await POST(requestWithKey());
+    const body = await responseBody(response);
+
+    expect(response.status).toBe(429);
+    expect(body).toEqual({ error: message, message });
+  });
+
+  it("maps invalid QR results without exposing the token", async () => {
+    rpcMock.mockResolvedValue({
+      data: [{ replayed: false, rate_limited: false, rejection_code: "INVALID_QR" }],
+      error: null,
+    });
+
+    const response = await POST(requestWithKey());
+    const body = await responseBody(response);
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: "The restaurant or table is not available",
+      message: "The restaurant or table is not available",
+    });
+  });
+
+  it("returns 429 when invalid QR accounting reaches its cap", async () => {
+    rpcMock.mockResolvedValue({
+      data: [{ replayed: false, rate_limited: true, rejection_code: "INVALID_QR_RATE_LIMITED" }],
+      error: null,
+    });
+
+    const response = await POST(requestWithKey());
+    const body = await responseBody(response);
+
+    expect(response.status).toBe(429);
+    expect(body).toEqual({
+      error: "Too many invalid QR attempts. Please use a valid table QR code.",
+      message: "Too many invalid QR attempts. Please use a valid table QR code.",
+    });
+  });
+
   it("returns a safe 409 for a fingerprint conflict", async () => {
     rpcMock.mockResolvedValue({
       data: null,

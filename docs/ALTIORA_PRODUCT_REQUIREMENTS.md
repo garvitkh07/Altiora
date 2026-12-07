@@ -185,9 +185,9 @@ terminal in the current contract.
 | Kitchen NEW/PREPARING/READY/SERVED display | **BUILT / PREVIOUSLY TESTED** | `components/kitchen-dashboard.tsx` and `GET /api/kitchen/dashboard`; the user previously saw kitchen/reception status propagation. |
 | Status transition hardening | **IMPLEMENTED LOCALLY / DATABASE-UNVERIFIED** | Local helper, API, trigger, and SQL tests exist. PostgreSQL trigger/RLS execution is unverified. |
 | Reception operations | **PARTIALLY IMPLEMENTED** | `/reception` reuses the kitchen dashboard and exposes the same order/status data; it has no distinct handoff, transfer, verification, or cancellation workflow. |
-| Staff authentication and membership gate | **BUILT / PREVIOUSLY TESTED** | Supabase Auth plus `getStaffAccess`, page guards, middleware, and the user's earlier staff-login test. Multi-membership selection and role-specific authorization are unresolved. |
+| Staff authentication and membership gate | **BUILT / PHASE 1 VERIFIED LOCALLY** | Supabase Auth plus `getStaffAccess`, page guards, middleware, active-membership checks, and the database `resolve_staff_context` helper. Multiple active memberships now fail closed without explicit restaurant context; role-specific mutation authorization remains later scope. |
 | Password recovery | **IMPLEMENTED LOCALLY / DATABASE-UNVERIFIED** | Local forms/helpers and unit tests exist; the callback is hard-coded to local development at `http://localhost:3000/staff/reset-password`. |
-| Current RLS and grants | **IMPLEMENTED LOCALLY / DATABASE-UNVERIFIED** | RLS, policies, security-definer RPCs, grants, and static assertions exist in migrations/tests. They have not been run against PostgreSQL in this workspace. |
+| Current RLS and grants | **IMPLEMENTED LOCALLY / VERIFIED AGAINST LOCAL SUPABASE** | RLS, policies, security-definer RPCs, grants, permission resolvers, and pgTAP assertions are applied and tested against the local PostgreSQL/Supabase stack. Remote deployment is intentionally out of scope for this phase. |
 | Separate operational roles | **PLANNED** | The only current enum is `OWNER`, `MANAGER`, `STAFF`. Do not treat `STAFF` as proof of separate kitchen/reception/inventory permissions. |
 | QR administration | **PLANNED** | No current staff UI or route creates, prints, rotates, revokes, or audits QR labels. |
 | Inventory and recipe accounting | **PLANNED** | No current inventory tables, recipes, purchase movements, wastage, or reconciliation workflow. |
@@ -308,8 +308,10 @@ do not exist.
 - Owner approval is required for ownership transfer, final-owner removal,
   high-value corrections, and any break-glass exception.
 
-**Current mapping:** `MANAGER` exists. Current SQL policies and `getStaffAccess`
-do not yet express every intended manager restriction or approval step.
+**Current mapping:** `MANAGER` exists. Phase 1 now resolves active membership,
+role defaults, dependencies, and permission overrides server-side; manager
+restriction/approval enforcement for future mutation surfaces remains later
+scope.
 
 ### 4.5 Reception/front-desk staff
 

@@ -4,6 +4,7 @@ export type StaffAuthErrorCode =
   | "unauthenticated"
   | "unassigned"
   | "inactive"
+  | "ambiguous"
   | "configuration"
   | "verification";
 

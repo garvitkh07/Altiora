@@ -10,6 +10,13 @@ create extension if not exists pgtap;
 
 select plan(35);
 
+update public.public_order_rate_limit_config
+set table_new_order_budget = 1000,
+    restaurant_new_order_budget = 10000,
+    open_order_cap = 1000,
+    replay_budget = 1000,
+    invalid_qr_budget = 1000;
+
 insert into auth.users (id, aud, role, email)
 values
   ('40000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'qr-a@example.test'),

@@ -1,7 +1,7 @@
 export type DatabaseOrderStatus = "NEW" | "PREPARING" | "READY" | "SERVED" | "CANCELLED";
 
 const allowedTransitions: Record<DatabaseOrderStatus, readonly DatabaseOrderStatus[]> = {
-  NEW: ["PREPARING", "READY", "CANCELLED"],
+  NEW: ["PREPARING", "CANCELLED"],
   PREPARING: ["READY", "CANCELLED"],
   READY: ["SERVED", "CANCELLED"],
   SERVED: [],
